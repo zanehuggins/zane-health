@@ -42,7 +42,7 @@
       sessionStorage.setItem('activity-api-password', password);
       button.textContent = 'Bunny connected';
       if (result.archive?.schema === 'zane-workout-archive-v1') {
-        if (archive.workouts.length && !confirm('Load the Bunny archive into this browser? Export local edits first if needed.')) { connected = false; setStatus('Connection cancelled.'); return; }
+        if (archive.workouts.length && JSON.stringify(archive) !== JSON.stringify(result.archive) && !confirm('Load the Bunny archive into this browser? Export local edits first if needed.')) { connected = false; setStatus('Connection cancelled.'); return; }
         archive = result.archive;
         document.body.classList.remove('no-archive');
         activityOptions(); jump('year', latestDate());
