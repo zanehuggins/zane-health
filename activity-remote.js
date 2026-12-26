@@ -2,7 +2,7 @@
   const button = document.getElementById('connectBunny');
   const status = document.getElementById('cloudStatus');
   if (!button || !status) return;
-  let endpoint = localStorage.getItem('activity-api-url') || '';
+  const endpoint = 'https://lean-runner-activity-api-5o6ur.bunny.run';
   let password = sessionStorage.getItem('activity-api-password') || '';
   let version = 0;
   let connected = false;
@@ -31,13 +31,6 @@
     }
   };
   async function connect(reuse = false) {
-    const input = reuse ? endpoint : prompt('Bunny Edge Script HTTPS URL', endpoint);
-    if (input === null) return;
-    try {
-      const url = new URL(input.trim());
-      if (url.protocol !== 'https:') throw new Error('Use an HTTPS URL.');
-      endpoint = url.origin + url.pathname.replace(/\/$/, '');
-    } catch { setStatus('Enter a valid HTTPS Edge Script URL.'); return; }
     const secret = reuse ? password : prompt('Activity password (kept in this browser tab)', password);
     if (secret === null || !secret) return;
     password = secret;
@@ -46,8 +39,8 @@
       const result = await request('GET');
       version = result.version;
       connected = true;
-      localStorage.setItem('activity-api-url', endpoint);
       sessionStorage.setItem('activity-api-password', password);
+      button.textContent = 'Bunny connected';
       if (result.archive?.schema === 'zane-workout-archive-v1') {
         if (archive.workouts.length && !confirm('Load the Bunny archive into this browser? Export local edits first if needed.')) { connected = false; setStatus('Connection cancelled.'); return; }
         archive = result.archive;
@@ -63,9 +56,10 @@
       }
     } catch (error) {
       connected = false;
+      button.textContent = 'Connect Bunny';
       setStatus('Bunny connection failed: ' + error.message);
     }
   }
   button.addEventListener('click', () => connect());
-  if (endpoint && password) Promise.resolve(window.activityLocalReady).then(() => connect(true));
+  if (password) Promise.resolve(window.activityLocalReady).then(() => connect(true));
 })();
