@@ -27,12 +27,88 @@ final class HealthSummaries {
 
     func requestAccess() async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw HealthSummaryError.unavailable }
+        let readTypes: Set<HKObjectType> = [
+            HKObjectType.activitySummaryType(), HKObjectType.workoutType(),
+            HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!,
+            HKObjectType.quantityType(forIdentifier: .appleMoveTime)!,
+            HKObjectType.quantityType(forIdentifier: .appleExerciseTime)!,
+            HKObjectType.categoryType(forIdentifier: .appleStandHour)!
+        ]
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            store.requestAuthorization(toShare: [], read: [HKObjectType.activitySummaryType(), HKObjectType.workoutType()]) { completed, error in
+            store.requestAuthorization(toShare: [], read: readTypes) { completed, error in
                 if let error { continuation.resume(throwing: error) }
                 else if completed { continuation.resume() }
                 else { continuation.resume(throwing: HealthSummaryError.authorizationFailed) }
             }
+        }
+    }
+
+    /// Returns today's half-hour activity values for the Activity page. A missing
+    /// array means Health has no samples to plot, not that the daily ring is zero.
+    func todayHourly(moveUnit: String) async throws -> [String: [Double]]? {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: Date())
+        let end = calendar.date(byAdding: .day, value: 1, to: start)!
+        let moveIdentifier: HKQuantityTypeIdentifier = moveUnit == "MIN" ? .appleMoveTime : .activeEnergyBurned
+        let moveSamples = try await quantitySamples(moveIdentifier, start: start, end: end)
+        let exerciseSamples = try await quantitySamples(.appleExerciseTime, start: start, end: end)
+        let standSamples = try await categorySamples(.appleStandHour, start: start, end: end)
+
+        func buckets(_ samples: [HKQuantitySample], unit: HKUnit) -> [Double] {
+            var values = [Double](repeating: 0, count: 48)
+            for sample in samples {
+                let sampleStart = max(start, sample.startDate)
+                let sampleEnd = min(end, sample.endDate)
+                guard sampleEnd >= sampleStart else { continue }
+                // Health can coalesce samples. Spread a longer sample across its
+                // duration so it does not appear as one large spike at its start.
+                let steps = max(1, Int(ceil(sampleEnd.timeIntervalSince(sampleStart) / 1_800)))
+                let amount = sample.quantity.doubleValue(for: unit) / Double(steps)
+                for step in 0..<steps {
+                    let midpoint = sampleStart.addingTimeInterval(sampleEnd.timeIntervalSince(sampleStart) * (Double(step) + 0.5) / Double(steps))
+                    let clock = calendar.dateComponents([.hour, .minute], from: midpoint)
+                    guard let hour = clock.hour, let minute = clock.minute else { continue }
+                    values[hour * 2 + (minute >= 30 ? 1 : 0)] += amount
+                }
+            }
+            return values
+        }
+
+        let move = buckets(moveSamples, unit: moveUnit == "MIN" ? .minute() : .kilocalorie())
+        let exercise = buckets(exerciseSamples, unit: .minute())
+        var stand = [Double](repeating: 0, count: 48)
+        for sample in standSamples where sample.value == HKCategoryValueAppleStandHour.stood.rawValue && sample.startDate >= start && sample.startDate < end {
+            let hour = calendar.component(.hour, from: sample.startDate)
+            stand[hour * 2 + 1] = 1
+        }
+        var hourly: [String: [Double]] = [:]
+        if move.contains(where: { $0 > 0 }) { hourly["move"] = move }
+        if exercise.contains(where: { $0 > 0 }) { hourly["exercise"] = exercise }
+        if stand.contains(where: { $0 > 0 }) { hourly["stand"] = stand }
+        return hourly.isEmpty ? nil : hourly
+    }
+
+    private func quantitySamples(_ identifier: HKQuantityTypeIdentifier, start: Date, end: Date) async throws -> [HKQuantitySample] {
+        let type = HKObjectType.quantityType(forIdentifier: identifier)!
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end)
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[HKQuantitySample], Error>) in
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, result, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: result as? [HKQuantitySample] ?? []) }
+            }
+            store.execute(query)
+        }
+    }
+
+    private func categorySamples(_ identifier: HKCategoryTypeIdentifier, start: Date, end: Date) async throws -> [HKCategorySample] {
+        let type = HKObjectType.categoryType(forIdentifier: identifier)!
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end)
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[HKCategorySample], Error>) in
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, result, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: result as? [HKCategorySample] ?? []) }
+            }
+            store.execute(query)
         }
     }
 

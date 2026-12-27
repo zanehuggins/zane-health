@@ -98,6 +98,11 @@ final class AppModel: ObservableObject {
             try await health.requestAccess()
             let summaries = try await health.recent(days: 30)
             let recentWorkouts = try await health.recentWorkouts(days: 30)
+            let today = DateFormatter()
+            today.dateFormat = "yyyy-MM-dd"
+            let todayKey = today.string(from: Date())
+            let moveUnit = (summaries[todayKey]?["move"] as? [String: Any])?["unit"] as? String ?? "CAL"
+            let hourly = try await health.todayHourly(moveUnit: moveUnit)
             guard !summaries.isEmpty || !recentWorkouts.isEmpty else {
                 status = "No activity summaries or workouts were available. Check Health permissions on your iPhone."
                 return
@@ -108,7 +113,8 @@ final class AppModel: ObservableObject {
                 var existing = archive["activitySummaries"] as? [String: [String: Any]] ?? [:]
                 for (day, summary) in summaries {
                     var updated = summary
-                    if let hourly = existing[day]?["hourly"] { updated["hourly"] = hourly }
+                    if day == todayKey, let hourly { updated["hourly"] = hourly }
+                    else if let previousHourly = existing[day]?["hourly"] { updated["hourly"] = previousHourly }
                     existing[day] = updated
                 }
                 archive["activitySummaries"] = existing

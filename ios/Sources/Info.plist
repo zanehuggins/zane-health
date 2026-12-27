@@ -11,7 +11,7 @@
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSRequiresIPhoneOS</key><true/>
-  <key>NSHealthShareUsageDescription</key><string>Lean Runner reads your Move, Exercise, Stand, and recent workouts to show progress and sync them to your private Activity archive.</string>
+  <key>NSHealthShareUsageDescription</key><string>Lean Runner reads your Move, Exercise, Stand, and recent workouts, including today's activity timeline, to show progress and sync them to your private Activity archive.</string>
   <key>UIRequiredDeviceCapabilities</key><array><string>healthkit</string></array>
   <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
   <key>UILaunchScreen</key><dict/>

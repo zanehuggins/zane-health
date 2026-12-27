@@ -54,7 +54,7 @@ struct SyncSettings: View {
                 Section("Apple Health") {
                     Button("Sync recent activity") { Task { await model.syncHealth() } }
                         .disabled(!model.isConnected || model.isBusy || model.hasPendingEdits)
-                    Text("Reads the last 30 days of Move, Exercise, and Stand summaries plus workouts after you grant Health permission. Sync runs when you open the app or tap this button.")
+                    Text("Reads the last 30 days of Move, Exercise, and Stand summaries plus workouts, and today's half-hour activity samples, after you grant Health permission. Sync runs when you open the app or tap this button.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 if model.hasPendingEdits {

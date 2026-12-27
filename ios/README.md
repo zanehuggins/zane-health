@@ -17,7 +17,7 @@ Run `ios/sync-web-content.sh` from the repository root, then regenerate the proj
 
 ## Sync behavior
 
-- The app connects to Bunny and reads the last 30 days of HealthKit activity summaries and workouts when opened. You can also tap **Sync recent activity**. It skips workouts already present by HealthKit UUID, original sample time, or matching activity and start time; existing edits and corrections stay intact.
+- The app connects to Bunny and reads the last 30 days of HealthKit activity summaries and workouts when opened. It also reads today's Move, Exercise, and Stand samples for the half-hour Activity timeline. You can tap **Sync recent activity** to refresh them. It skips workouts already present by HealthKit UUID, original sample time, or matching activity and start time; existing edits and corrections stay intact.
 - HealthKit's activity summary query does not support background delivery. This app does not promise an instant update while closed.
 - Manual changes in Activity save on the iPhone first. If the Bunny archive changed elsewhere, the app keeps the local copy and pauses syncing. **Replace Bunny with iPhone copy** is an explicit recovery action and can overwrite newer web edits.
 - Exercise videos and Bunny synchronization need internet access. The workout plan, diagrams, and any archive already loaded on the device remain bundled or locally stored.

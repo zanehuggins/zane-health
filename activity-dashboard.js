@@ -91,7 +91,7 @@
     return featureCard('Today’s Progress <a href="#todaysActivities" class="dashboard-heading-link" aria-label="Jump to today’s activities">↗</a>', full(day), `<div class="dashboard-progress"><div class="dashboard-rings">${rings}</div><div class="dashboard-progress-details">${details}</div></div>`, badge, 'progress-card');
   };
   const activityTimeline = (values, color) => {
-    if (!Array.isArray(values) || values.length !== 48) return '<div class="dashboard-timeline-unavailable">Hourly detail unavailable until Apple Health sync is added.</div>';
+    if (!Array.isArray(values) || values.length !== 48) return '<div class="dashboard-timeline-unavailable">No hourly activity samples available for this day. Daily totals are shown above.</div>';
     const max = Math.max(1, ...values.filter(Number.isFinite));
     return `<div class="dashboard-timeline" style="--metric:${color}" aria-hidden="true">${values.map(value => `<i style="height:${Number.isFinite(value) && value > 0 ? Math.max(7, Math.round(value / max * 30)) : 2}px"></i>`).join('')}</div><div class="dashboard-time-labels"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span></div>`;
   };
