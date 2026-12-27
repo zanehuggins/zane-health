@@ -54,7 +54,7 @@
     for (let i = 0; i < length; i++) {
       const day = add(start, i), count = counts.get(day) || 0;
       const intensity = count >= 3 ? 3 : count >= 2 ? 2 : count >= 1 ? 1 : 0;
-      cells.push(`<button type="button" data-open-day="${day}" data-intensity="${intensity}" class="${day === latestDate() ? 'today' : ''}" ${day > latestDate() ? 'disabled' : ''} aria-label="${esc(full(day))}: ${count} workouts">${i + 1}</button>`);
+      cells.push(`<button type="button" data-open-day="${day}" data-intensity="${intensity}" class="${day === latestDate() ? 'today' : ''}" ${day > latestDate() ? 'disabled' : ''} aria-label="${esc(full(day))}: ${count} ${count === 1 ? 'workout' : 'workouts'}">${i + 1}</button>`);
     }
     return card('Calendar', 'Select a day to see its workouts', `<div class="dashboard-calendar">${days.map(day => `<span class="weekday">${day}</span>`).join('')}${cells.join('')}</div>`);
   };
@@ -74,7 +74,7 @@
       aria: { show: true },
       grid: { left: 38, right: 12, top: 16, bottom: 38 },
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: params => `${esc(rname(periods[params[0].dataIndex]))}<br><b>${number(params[0].value, metric === 'duration' ? 1 : 0)} ${metric === 'duration' ? 'hours' : 'workouts'}</b>` },
-      xAxis: { type: 'category', data: periods.map(r => r.level === 'day' ? fmtDate(r.start, { weekday: 'short' }) : r.level === 'month' ? fmtDate(r.start, { month: 'short' }) : r.start.slice(8, 10)), axisTick: { show: false }, axisLine: { lineStyle: { color: '#dce5eb' } }, axisLabel: { color: '#70818e', fontSize: 10, interval: periods.length > 20 ? 4 : 0 } },
+      xAxis: { type: 'category', data: periods.map(r => r.level === 'month' ? fmtDate(r.start, { month: 'short' }) : periods.length > 20 ? String(Number(r.start.slice(8, 10))) : fmtDate(r.start, { weekday: 'short' })), axisTick: { show: false }, axisLine: { lineStyle: { color: '#dce5eb' } }, axisLabel: { color: '#70818e', fontSize: 10, interval: periods.length > 20 ? 4 : 0 } },
       yAxis: { type: 'value', minInterval: metric === 'count' ? 1 : undefined, splitLine: { lineStyle: { color: '#edf1f4' } }, axisLabel: { color: '#8b9ba6', fontSize: 10 }, axisLine: { show: false } },
       series: [{ type: 'bar', data: values.map((value, i) => ({ value, itemStyle: { color: periods[i].start === range(periods[i].level, latestDate()).start ? '#27a84e' : '#0797ce', borderRadius: [4, 4, 0, 0] } })), barMaxWidth: periods.length > 20 ? 16 : 34 }]
     });
