@@ -22,4 +22,4 @@ Run `ios/sync-web-content.sh` from the repository root, then regenerate the proj
 - Manual changes in Activity save on the iPhone first. If the Bunny archive changed elsewhere, the app keeps the local copy and pauses syncing. **Replace Bunny with iPhone copy** is an explicit recovery action and can overwrite newer web edits.
 - Exercise videos and Bunny synchronization need internet access. The workout plan, diagrams, and any archive already loaded on the device remain bundled or locally stored.
 
-The iOS Simulator project is checked by GitHub Actions. The Health permission flow and actual installation still need to be verified on an iPhone. Xcode is installed on this Mac, but its license must be accepted by the device owner before a local build can run.
+The iOS Simulator project builds locally and in GitHub Actions. The Health permission flow and installation still need to be verified on a physical iPhone.
