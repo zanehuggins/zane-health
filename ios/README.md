@@ -1,6 +1,6 @@
 # Lean Runner for iPhone
 
-This is a personal iPhone app containing the current Lean Runner site. The weekly plan, day pages, exercise cards, diagrams, videos, Activity charts, and workout editor use the bundled web files. SwiftUI provides the app shell and sync screen. HealthKit reads Move, Exercise, and Stand activity summaries; the app writes them into the existing private Bunny Activity archive.
+This is a personal iPhone app containing the current Lean Runner site. The weekly plan, day pages, exercise cards, diagrams, videos, Activity charts, and workout editor use the bundled web files. SwiftUI provides the app shell and sync screen. HealthKit reads Move, Exercise, and Stand activity summaries plus recent workouts; the app writes them into the existing private Bunny Activity archive.
 
 ## Install on your iPhone
 
@@ -17,9 +17,9 @@ Run `ios/sync-web-content.sh` from the repository root, then regenerate the proj
 
 ## Sync behavior
 
-- The app connects to Bunny and reads the last 30 days of HealthKit activity summaries when opened. You can also tap **Sync recent activity**.
+- The app connects to Bunny and reads the last 30 days of HealthKit activity summaries and workouts when opened. You can also tap **Sync recent activity**. It skips workouts already present by HealthKit UUID, original sample time, or matching activity and start time; existing edits and corrections stay intact.
 - HealthKit's activity summary query does not support background delivery. This app does not promise an instant update while closed.
 - Manual changes in Activity save on the iPhone first. If the Bunny archive changed elsewhere, the app keeps the local copy and pauses syncing. **Replace Bunny with iPhone copy** is an explicit recovery action and can overwrite newer web edits.
 - Exercise videos and Bunny synchronization need internet access. The workout plan, diagrams, and any archive already loaded on the device remain bundled or locally stored.
 
-Xcode and the iPhone SDK were not installed in the development environment when this project was created. The Swift support files were parsed and type checked where macOS APIs permit; an iPhone build and Health permission flow still need to be verified on a device.
+The iOS Simulator project is checked by GitHub Actions. The Health permission flow and actual installation still need to be verified on an iPhone. Xcode is installed on this Mac, but its license must be accepted by the device owner before a local build can run.

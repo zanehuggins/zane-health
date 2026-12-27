@@ -97,8 +97,9 @@ final class AppModel: ObservableObject {
             status = "Reading Apple Health…"
             try await health.requestAccess()
             let summaries = try await health.recent(days: 30)
-            guard !summaries.isEmpty else {
-                status = "No activity summaries were available. Check Health permissions on your iPhone."
+            let recentWorkouts = try await health.recentWorkouts(days: 30)
+            guard !summaries.isEmpty || !recentWorkouts.isEmpty else {
+                status = "No activity summaries or workouts were available. Check Health permissions on your iPhone."
                 return
             }
             for attempt in 0..<2 {
@@ -111,11 +112,12 @@ final class AppModel: ObservableObject {
                     existing[day] = updated
                 }
                 archive["activitySummaries"] = existing
+                let added = appendNewWorkouts(recentWorkouts, to: &archive)
                 do {
                     remoteVersion = try await api.put(archive: archive, version: remote.version, password: password)
                     try storage.save(archive)
                     setPending(false)
-                    status = "Apple Health synced \(summaries.count) days to Bunny."
+                    status = "Apple Health synced \(summaries.count) days and \(added) new workouts to Bunny."
                     webView?.reload()
                     return
                 } catch {
@@ -167,5 +169,39 @@ final class AppModel: ObservableObject {
     private func setPending(_ value: Bool) {
         hasPendingEdits = value
         UserDefaults.standard.set(value, forKey: "pendingActivityArchive")
+    }
+
+    private func appendNewWorkouts(_ records: [HealthWorkoutRecord], to archive: inout [String: Any]) -> Int {
+        var workouts = archive["workouts"] as? [[String: Any]] ?? []
+        var raw = archive["raw"] as? [[String: Any]] ?? []
+        var ids = Set(workouts.compactMap { $0["id"] as? String })
+        var originalStarts = Set(raw.compactMap { ($0["start_time_ms"] as? NSNumber)?.int64Value })
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let withoutFraction = ISO8601DateFormatter()
+        let recordedStarts: [(String, Date)] = workouts.compactMap { workout in
+            guard let activity = workout["activity"] as? String,
+                  let text = workout["start"] as? String,
+                  let date = withFraction.date(from: text) ?? withoutFraction.date(from: text)
+            else { return nil }
+            return (activity, date)
+        }
+        var added = 0
+        for record in records {
+            if ids.contains(record.id) || originalStarts.contains(record.startMilliseconds) { continue }
+            if recordedStarts.contains(where: { $0.0 == record.activity && abs($0.1.timeIntervalSince(record.startDate)) < 120 }) { continue }
+            var workout = record.workout
+            workout["rawIndex"] = raw.count
+            raw.append(record.raw)
+            workouts.append(workout)
+            ids.insert(record.id)
+            originalStarts.insert(record.startMilliseconds)
+            if let date = workout["date"] as? String,
+               date > (archive["asOf"] as? String ?? "") { archive["asOf"] = date }
+            added += 1
+        }
+        archive["workouts"] = workouts
+        archive["raw"] = raw
+        return added
     }
 }
