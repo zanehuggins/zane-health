@@ -60,8 +60,8 @@
     return card('Calendar', 'Select a day to see its workouts', `<div class="dashboard-calendar">${days.map(day => `<span class="weekday">${day}</span>`).join('')}${cells.join('')}</div>`);
   };
 
-  const featureCard = (title, subtitle, content, badge = '', extraClass = '') =>
-    `<div class="dashboard-feature-card ${extraClass}"><div class="dashboard-feature-head"><div><h4>${title}</h4>${subtitle ? `<p>${subtitle}</p>` : ''}</div>${badge}</div>${content}</div>`;
+  const featureCard = (title, subtitle, content, badge = '', extraClass = '', id = '') =>
+    `<div class="dashboard-feature-card ${extraClass}"${id ? ` id="${id}"` : ''}><div class="dashboard-feature-head"><div><h4>${title}</h4>${subtitle ? `<p>${subtitle}</p>` : ''}</div>${badge}</div>${content}</div>`;
   const localToday = () => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -74,6 +74,22 @@
   const summaryFor = day => archive.activitySummaries?.[day] || null;
   const activityPercent = metric => metric && Number.isFinite(metric.value) && Number.isFinite(metric.goal) && metric.goal > 0 ? Math.round(metric.value / metric.goal * 100) : null;
   const ring = (percent, color) => `<span class="dashboard-ring" style="--p:${percent == null ? 0 : Math.min(100, percent)}%;--ring:${color}"><strong>${percent == null ? '—' : `${percent}%`}</strong></span>`;
+  const progressCard = () => {
+    const day = localToday();
+    const summary = summaryFor(day);
+    const metrics = activityTypes.map(type => ({ ...type, metric: summary?.[type.key], percent: activityPercent(summary?.[type.key]) }));
+    const complete = metrics.every(item => item.percent != null && item.percent >= 100);
+    const hasData = metrics.some(item => item.percent != null);
+    const badge = `<span class="dashboard-metric-status ${hasData ? complete ? 'met' : '' : 'missing'}">${hasData ? complete ? 'Goals met' : 'In progress' : 'No data'}</span>`;
+    const radii = [53, 39, 25];
+    const circles = metrics.map((item, index) => {
+      const radius = radii[index];
+      return `<circle cx="64" cy="64" r="${radius}" fill="none" stroke="#e7edf1" stroke-width="9"/><circle cx="64" cy="64" r="${radius}" fill="none" stroke="${item.color}" stroke-width="9" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, item.percent ?? 0))} 100" transform="rotate(-90 64 64)"/>`;
+    }).join('');
+    const rings = `<svg class="dashboard-rings-svg" viewBox="0 0 128 128" role="img" aria-label="Today’s activity rings: ${metrics.map(item => `${item.name} ${item.percent == null ? 'no data' : `${item.percent}%`}`).join(', ')}">${circles}</svg>`;
+    const details = metrics.map(item => `<div class="dashboard-progress-line"><i style="background:${item.color}"></i><span>${item.name}</span><strong>${item.percent == null ? '—' : `${item.percent}%`}</strong><b aria-hidden="true"></b><small>${item.percent == null ? 'No data' : `${number(item.metric.value)} / ${number(item.metric.goal)} ${item.unit}`}</small></div>`).join('');
+    return featureCard('Today’s Progress <a href="#todaysActivities" class="dashboard-heading-link" aria-label="Jump to today’s activities">↗</a>', full(day), `<div class="dashboard-progress"><div class="dashboard-rings">${rings}</div><div class="dashboard-progress-details">${details}</div></div>`, badge, 'progress-card');
+  };
   const activityTimeline = (values, color) => {
     if (!Array.isArray(values) || values.length !== 48) return '<div class="dashboard-timeline-unavailable">Hourly detail unavailable until Apple Health sync is added.</div>';
     const max = Math.max(1, ...values.filter(Number.isFinite));
@@ -90,7 +106,7 @@
       const display = percent == null ? 'No activity summary yet' : `${number(metric.value)} / ${number(metric.goal)} ${type.unit}`;
       return `<div class="dashboard-metric" style="--metric:${type.color}"><div class="dashboard-metric-top">${ring(percent, type.color)}<div class="dashboard-metric-copy"><span>${type.name}</span><strong>${display}</strong></div><span class="dashboard-metric-status ${percent == null ? 'missing' : percent >= 100 ? 'met' : ''}">${status}</span></div>${activityTimeline(summary?.hourly?.[type.key], type.color)}</div>`;
     }).join('')}</div>`;
-    return featureCard('Today’s Activities', full(day), content, edit, 'today-card');
+    return featureCard('Today’s Activities', full(day), content, edit, 'today-card', 'todaysActivities');
   };
   const featureChart = (title, subtitle, id, badge = '') => featureCard(title, subtitle, `<div class="dashboard-chart" id="${id}" role="img" aria-label="${title}"></div>`, badge);
 
@@ -131,7 +147,7 @@
   };
   function renderFeature(r, latest) {
     if (view === 'overview') {
-      feature.innerHTML = todayCard();
+      feature.innerHTML = progressCard() + todayCard();
     } else if (view === 'week') {
       feature.innerHTML = featureChart('This week', rname(r) + ' · recorded workouts', 'dashboardFeatureChart', countBadge(rowsFor(r).length, rowsFor(prev(r)).length));
       barChart('dashboardFeatureChart', [...Array(7)].map((_, i) => range('day', add(r.start, i))), 'count', item => openDay(item.start));
