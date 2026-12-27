@@ -87,7 +87,7 @@
       return `<circle cx="64" cy="64" r="${radius}" fill="none" stroke="#e7edf1" stroke-width="9"/><circle cx="64" cy="64" r="${radius}" fill="none" stroke="${item.color}" stroke-width="9" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, item.percent ?? 0))} 100" transform="rotate(-90 64 64)"/>`;
     }).join('');
     const rings = `<svg class="dashboard-rings-svg" viewBox="0 0 128 128" role="img" aria-label="Today’s activity rings: ${metrics.map(item => `${item.name} ${item.percent == null ? 'no data' : `${item.percent}%`}`).join(', ')}">${circles}</svg>`;
-    const details = metrics.map(item => `<div class="dashboard-progress-line"><i style="background:${item.color}"></i><span>${item.name}</span><strong>${item.percent == null ? '—' : `${item.percent}%`}</strong><b aria-hidden="true"></b><small>${item.percent == null ? 'No data' : `${number(item.metric.value)} / ${number(item.metric.goal)} ${item.unit}`}</small></div>`).join('');
+    const details = metrics.map(item => `<div class="dashboard-progress-line"><i style="background:${item.color}"></i><span>${item.name}</span><strong>${item.percent == null ? '—' : `${item.percent}%`}</strong><b aria-hidden="true"></b><small>${item.percent == null ? 'No data' : `${number(item.metric.value)} / ${number(item.metric.goal)} ${item.metric.unit || item.unit}`}</small></div>`).join('');
     return featureCard('Today’s Progress <a href="#todaysActivities" class="dashboard-heading-link" aria-label="Jump to today’s activities">↗</a>', full(day), `<div class="dashboard-progress"><div class="dashboard-rings">${rings}</div><div class="dashboard-progress-details">${details}</div></div>`, badge, 'progress-card');
   };
   const activityTimeline = (values, color) => {
@@ -103,7 +103,7 @@
       const metric = summary?.[type.key];
       const percent = activityPercent(metric);
       const status = percent == null ? 'No data' : percent >= 100 ? 'Goal met' : 'In progress';
-      const display = percent == null ? 'No activity summary yet' : `${number(metric.value)} / ${number(metric.goal)} ${type.unit}`;
+      const display = percent == null ? 'No activity summary yet' : `${number(metric.value)} / ${number(metric.goal)} ${metric.unit || type.unit}`;
       return `<div class="dashboard-metric" style="--metric:${type.color}"><div class="dashboard-metric-top">${ring(percent, type.color)}<div class="dashboard-metric-copy"><span>${type.name}</span><strong>${display}</strong></div><span class="dashboard-metric-status ${percent == null ? 'missing' : percent >= 100 ? 'met' : ''}">${status}</span></div>${activityTimeline(summary?.hourly?.[type.key], type.color)}</div>`;
     }).join('')}</div>`;
     return featureCard('Today’s Activities', full(day), content, edit, 'today-card', 'todaysActivities');

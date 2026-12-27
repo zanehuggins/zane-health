@@ -1,0 +1,22 @@
+name: iPhone app build
+
+on:
+  push:
+    branches: [codex/iphone-app]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build iOS Simulator app
+        run: >-
+          xcodebuild
+          -project ios/LeanRunner.xcodeproj
+          -scheme LeanRunner
+          -configuration Debug
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          build
