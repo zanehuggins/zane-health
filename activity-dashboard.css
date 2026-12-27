@@ -37,7 +37,7 @@
 .dashboard-ring strong{position:absolute;inset:0;display:grid;place-items:center;z-index:1;transform:rotate(90deg);font-size:16px;color:#101820}
 .dashboard-timeline{height:34px;display:flex;align-items:end;gap:2px;margin-top:17px}
 .dashboard-timeline i{background:var(--metric);border-radius:2px;flex:1;min-width:1px}
-.dashboard-time-labels{display:flex;justify-content:space-between;color:#84919e;font-size:10px;margin-top:3px}
+.dashboard-time-labels{display:grid;grid-template-columns:repeat(4,1fr);color:#84919e;font-size:10px;margin-top:3px}
 .dashboard-more{border-top:1px solid var(--line);padding-top:28px;margin-bottom:20px}
 .dashboard-more h3{font-size:24px;letter-spacing:-.03em;margin:2px 0 0}
 .dashboard-feature .dashboard-calendar{gap:3px}.dashboard-feature .dashboard-calendar button{min-height:33px}
