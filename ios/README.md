@@ -22,4 +22,6 @@ Run `ios/sync-web-content.sh` from the repository root, then regenerate the proj
 - Manual changes in Activity save on the iPhone first. If the Bunny archive changed elsewhere, the app keeps the local copy and pauses syncing. **Replace Bunny with iPhone copy** is an explicit recovery action and can overwrite newer web edits.
 - Exercise videos and Bunny synchronization need internet access. The workout plan, diagrams, and any archive already loaded on the device remain bundled or locally stored.
 
-The iOS Simulator project builds locally and in GitHub Actions. The Health permission flow and installation still need to be verified on a physical iPhone.
+The app has been built, installed, and launched on a physical iPhone 17 Pro Max. The Apple Health permission flow still needs to be checked in the app.
+
+The current signing team is a free Personal Team. Apple limits its provisioning profiles to seven days, so reconnect the iPhone and run the app from Xcode again when the profile expires. The profile created for this installation expires January 3, 2027.
