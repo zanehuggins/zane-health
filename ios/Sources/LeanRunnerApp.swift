@@ -11,13 +11,7 @@ struct LeanRunnerApp: App {
         WindowGroup {
             NavigationStack {
                 BundledWebView(model: model)
-                    .navigationTitle("Lean Runner")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Sync", systemImage: "arrow.triangle.2.circlepath") { model.showSync = true }
-                        }
-                    }
+                    .toolbar(.hidden, for: .navigationBar)
             }
             .sheet(isPresented: $model.showSync) { SyncSettings(model: model) }
             .task { await model.connectSaved() }
@@ -119,7 +113,7 @@ struct BundledWebView: UIViewRepresentable {
         webView.backgroundColor = UIColor(red: 0.96, green: 0.97, blue: 0.98, alpha: 1)
         model.webView = webView
         if let directory = Bundle.main.resourceURL?.appendingPathComponent("WebContent", isDirectory: true) {
-            webView.loadFileURL(directory.appendingPathComponent("index.html"), allowingReadAccessTo: directory)
+            webView.loadFileURL(directory.appendingPathComponent("archive.html"), allowingReadAccessTo: directory)
         }
         return webView
     }
