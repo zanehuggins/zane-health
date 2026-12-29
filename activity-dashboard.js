@@ -1,281 +1,226 @@
 (() => {
   const root = document.getElementById('activityDashboard');
-  const body = document.getElementById('dashboardBody');
+  if (!root) return;
   const feature = document.getElementById('dashboardFeature');
-  if (!root || !body || !feature) return;
-
-  const colors = ['#0797ce', '#25a84e', '#f4b400', '#e3364e', '#7b69c6', '#76b8cb', '#6c7b88'];
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const viewNames = { overview: 'Overview', week: 'Week', month: 'Month', year: 'Year' };
-  let view = 'overview';
-  let focus = latestDate();
-  let charts = [];
-
-  const period = () => range(view === 'overview' ? 'week' : view, focus);
-  const rowsFor = r => inRange(r, 'all');
-  const number = (value, digits = 0) => n(value, digits);
-  const countBadge = (current, previous) => {
-    if (!previous) return '<span class="dashboard-badge neutral">Recorded activity</span>';
-    const delta = Math.round((current - previous) / previous * 100);
-    return `<span class="dashboard-badge ${delta < 0 ? 'neutral' : ''}">${delta > 0 ? '+' : ''}${delta}% vs prior</span>`;
-  };
-  const card = (title, subtitle, content, { badge = '', wide = false } = {}) =>
-    `<div class="dashboard-card ${wide ? 'wide' : ''}"><div class="dashboard-card-head"><div><h4>${title}</h4>${subtitle ? `<p>${subtitle}</p>` : ''}</div>${badge}</div>${content}</div>`;
-  const statCards = s => card('At a glance', 'Recorded sessions in this view',
-    `<div class="dashboard-stats">
-      <div class="dashboard-stat"><span class="symbol">↗</span><strong>${number(s.count)}</strong><span>Workouts</span></div>
-      <div class="dashboard-stat"><span class="symbol">◷</span><strong>${dur(s.duration)}</strong><span>Training time</span></div>
-      <div class="dashboard-stat"><span class="symbol">⌁</span><strong>${number(s.runDistance, 1)}</strong><span>Running miles</span></div>
-      <div class="dashboard-stat"><span class="symbol">▦</span><strong>${number(s.days)}</strong><span>Active days</span></div>
-    </div>`, { wide: true });
-  const chartCard = (title, subtitle, id, badge = '') => card(title, subtitle,
-    `<div class="dashboard-chart" id="${id}" role="img" aria-label="${title}"></div>`, { badge });
-  const mixCard = rows => {
-    const counts = new Map();
-    rows.forEach(w => counts.set(w.activity, (counts.get(w.activity) || 0) + 1));
-    const entries = [...counts].sort((a, b) => b[1] - a[1]);
-    const legend = entries.slice(0, 5).map(([activity, count], i) =>
-      `<li><i style="background:${colors[i % colors.length]}"></i>${esc(label(activity))} · ${count}</li>`).join('');
-    return card('Workout mix', 'Sessions by activity', entries.length
-      ? `<div class="dashboard-chart short" id="dashboardMix" role="img" aria-label="Workout mix chart"></div><ul class="dashboard-legend">${legend}</ul>`
-      : '<div class="dashboard-empty">No recorded workouts in this period.</div>');
-  };
-  const recentCard = rows => {
-    const recent = [...rows].sort((a, b) => b.date.localeCompare(a.date) || String(b.start).localeCompare(String(a.start))).slice(0, 5);
-    return card('Recent workouts', 'Open a day in the detailed records', recent.length
-      ? `<div class="dashboard-list">${recent.map(w => `<button type="button" data-open-day="${w.date}"><span><strong>${esc(label(w.activity))}</strong><small>${esc(full(w.date))}${w.note ? ' · Has notes' : ''}</small></span><span class="right">${dur(w.duration)} ›</span></button>`).join('')}</div>`
-      : '<div class="dashboard-empty">No recorded workouts in this period.</div>');
-  };
-  const calendarCard = r => {
-    const start = r.start;
-    const offset = date(start).getUTCDay();
-    const length = (date(r.end) - date(start)) / 86400000;
-    const counts = new Map(rowsFor(r).reduce((items, w) => items.set(w.date, (items.get(w.date) || 0) + 1), new Map()));
-    const cells = [...Array(offset)].map(() => '<button type="button" disabled aria-hidden="true"></button>');
-    for (let i = 0; i < length; i++) {
-      const day = add(start, i), count = counts.get(day) || 0;
-      const intensity = count >= 3 ? 3 : count >= 2 ? 2 : count >= 1 ? 1 : 0;
-      cells.push(`<button type="button" data-open-day="${day}" data-intensity="${intensity}" class="${day === latestDate() ? 'today' : ''}" ${day > latestDate() ? 'disabled' : ''} aria-label="${esc(full(day))}: ${count} ${count === 1 ? 'workout' : 'workouts'}">${i + 1}</button>`);
-    }
-    return card('Calendar', 'Select a day to see its workouts', `<div class="dashboard-calendar">${days.map(day => `<span class="weekday">${day}</span>`).join('')}${cells.join('')}</div>`);
-  };
-
-  const featureCard = (title, subtitle, content, badge = '', extraClass = '', id = '') =>
-    `<div class="dashboard-feature-card ${extraClass}"${id ? ` id="${id}"` : ''}><div class="dashboard-feature-head"><div><h4>${title}</h4>${subtitle ? `<p>${subtitle}</p>` : ''}</div>${badge}</div>${content}</div>`;
-  const localToday = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  };
-  const activityTypes = [
-    { key: 'move', name: 'Move', unit: 'CAL', color: '#e3364e' },
+  const body = document.getElementById('dashboardBody');
+  const types = [
+    { key: 'move', name: 'Move', unit: 'CAL', color: '#e93349' },
     { key: 'exercise', name: 'Exercise', unit: 'MIN', color: '#25a84e' },
     { key: 'stand', name: 'Stand', unit: 'HRS', color: '#0797ce' }
   ];
-  const summaryFor = day => archive.activitySummaries?.[day] || null;
-  const activityPercent = metric => metric && Number.isFinite(metric.value) && Number.isFinite(metric.goal) && metric.goal > 0 ? Math.round(metric.value / metric.goal * 100) : null;
-  const ring = (percent, color) => `<span class="dashboard-ring" style="--p:${percent == null ? 0 : Math.min(100, percent)}%;--ring:${color}"><strong>${percent == null ? '—' : `${percent}%`}</strong></span>`;
-  const progressCard = () => {
-    const day = localToday();
-    const summary = summaryFor(day);
-    const metrics = activityTypes.map(type => ({ ...type, metric: summary?.[type.key], percent: activityPercent(summary?.[type.key]) }));
-    const complete = metrics.every(item => item.percent != null && item.percent >= 100);
-    const hasData = metrics.some(item => item.percent != null);
-    const badge = `<span class="dashboard-metric-status ${hasData ? complete ? 'met' : '' : 'missing'}">${hasData ? complete ? 'Goals met' : 'In progress' : 'No data'}</span>`;
-    const radii = [53, 39, 25];
-    const circles = metrics.map((item, index) => {
-      const radius = radii[index];
-      return `<circle cx="64" cy="64" r="${radius}" fill="none" stroke="#e7edf1" stroke-width="9"/><circle cx="64" cy="64" r="${radius}" fill="none" stroke="${item.color}" stroke-width="9" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, item.percent ?? 0))} 100" transform="rotate(-90 64 64)"/>`;
+  const mixColors = ['#e93349', '#25a84e', '#0797ce', '#f5b400', '#19a6b8', '#7778b8'];
+  const viewNames = ['overview', 'today', 'week', 'month', 'year'];
+  const today = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+  let view = viewNames.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  let focus = today();
+  let charts = [];
+  const summary = day => archive.activitySummaries?.[day] || null;
+  const percent = metric => Number.isFinite(metric?.value) && Number.isFinite(metric?.goal) && metric.goal > 0 ? Math.round(metric.value / metric.goal * 100) : null;
+  const valueText = (metric, type) => metric && Number.isFinite(metric.value) && Number.isFinite(metric.goal) ? `${n(metric.value)} / ${n(metric.goal)} ${metric.unit || type.unit}` : 'No data';
+  const badge = (label, good = true) => `<span class="dashboard-metric-status ${good ? 'met' : 'missing'}">${label}</span>`;
+  const heading = title => `<h4>${title} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></h4>`;
+  const card = (title, content, trailing = '', classes = '') => `<section class="dashboard-feature-card ${classes}"><div class="dashboard-feature-head">${heading(title)}${trailing}</div>${content}</section>`;
+  const progress = day => {
+    const entries = types.map(type => ({ ...type, metric: summary(day)?.[type.key], p: percent(summary(day)?.[type.key]) }));
+    const complete = entries.every(entry => entry.p != null && entry.p >= 100);
+    const available = entries.some(entry => entry.p != null);
+    const rings = entries.map((entry, i) => {
+      const radius = [52, 38, 24][i];
+      return `<circle cx="64" cy="64" r="${radius}" fill="none" stroke="#e6ebef" stroke-width="9"/><circle cx="64" cy="64" r="${radius}" fill="none" stroke="${entry.color}" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, entry.p || 0))} 100" transform="rotate(-90 64 64)"/>`;
     }).join('');
-    const rings = `<svg class="dashboard-rings-svg" viewBox="0 0 128 128" role="img" aria-label="Today’s activity rings: ${metrics.map(item => `${item.name} ${item.percent == null ? 'no data' : `${item.percent}%`}`).join(', ')}">${circles}</svg>`;
-    const details = metrics.map(item => `<div class="dashboard-progress-line"><i style="background:${item.color}"></i><span>${item.name}</span><strong>${item.percent == null ? '—' : `${item.percent}%`}</strong><b aria-hidden="true"></b><small>${item.percent == null ? 'No data' : `${number(item.metric.value)} / ${number(item.metric.goal)} ${item.unit}`}</small></div>`).join('');
-    return featureCard('Today’s Progress <a href="#todaysActivities" class="dashboard-heading-link" aria-label="Jump to today’s activities">↗</a>', full(day), `<div class="dashboard-progress"><div class="dashboard-rings">${rings}</div><div class="dashboard-progress-details">${details}</div></div>`, badge, 'progress-card');
+    const details = entries.map(entry => `<div class="dashboard-progress-line"><i style="background:${entry.color}"></i><span>${entry.name}</span><strong>${entry.p == null ? '—' : `${entry.p}%`}</strong><b></b><small>${valueText(entry.metric, entry)}</small></div>`).join('');
+    return card('Today’s Progress', `<div class="dashboard-progress"><div class="dashboard-rings"><svg class="dashboard-rings-svg" viewBox="0 0 128 128" role="img" aria-label="Activity rings for ${full(day)}">${rings}</svg></div><div class="dashboard-progress-details">${details}</div></div>`, badge(available ? complete ? 'Goals met' : 'On Track' : 'No data', available), 'progress-card');
   };
-  const activityTimeline = (values, color) => {
-    if (!Array.isArray(values) || values.length !== 48) return '<div class="dashboard-timeline-unavailable">Hourly detail unavailable until Apple Health sync is added.</div>';
-    const max = Math.max(1, ...values.filter(Number.isFinite));
-    return `<div class="dashboard-timeline" style="--metric:${color}" aria-hidden="true">${values.map(value => `<i style="height:${Number.isFinite(value) && value > 0 ? Math.max(7, Math.round(value / max * 30)) : 2}px"></i>`).join('')}</div><div class="dashboard-time-labels"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span></div>`;
+  const ring = (p, color) => `<span class="dashboard-ring" style="--p:${Math.min(100, p || 0)}%;--ring:${color}"><strong>${p == null ? '—' : `${p}%`}</strong></span>`;
+  const timeline = (values, color) => {
+    if (!Array.isArray(values) || values.length !== 48) return '<p class="dashboard-timeline-unavailable">Hourly detail is unavailable for this day.</p>';
+    const maximum = Math.max(1, ...values.filter(Number.isFinite));
+    return `<div class="dashboard-timeline" style="--metric:${color}" role="img" aria-label="Activity by half hour">${values.map(v => `<i style="height:${Number.isFinite(v) && v > 0 ? Math.max(5, Math.round(v / maximum * 30)) : 2}px"></i>`).join('')}</div><div class="dashboard-time-labels"><span>12:00</span><span>6:00</span><span>12:00</span><span>6:00</span></div>`;
   };
-  const todayCard = () => {
-    const day = localToday();
-    const summary = summaryFor(day);
-    const edit = `<button type="button" class="dashboard-edit-today" data-edit-today>${summary ? 'Edit today' : 'Add today’s data'} ↗</button>`;
-    const content = `<div class="dashboard-metric-list">${activityTypes.map(type => {
-      const metric = summary?.[type.key];
-      const percent = activityPercent(metric);
-      const status = percent == null ? 'No data' : percent >= 100 ? 'Goal met' : 'In progress';
-      const display = percent == null ? 'No activity summary yet' : `${number(metric.value)} / ${number(metric.goal)} ${type.unit}`;
-      return `<div class="dashboard-metric" style="--metric:${type.color}"><div class="dashboard-metric-top">${ring(percent, type.color)}<div class="dashboard-metric-copy"><span>${type.name}</span><strong>${display}</strong></div><span class="dashboard-metric-status ${percent == null ? 'missing' : percent >= 100 ? 'met' : ''}">${status}</span></div>${activityTimeline(summary?.hourly?.[type.key], type.color)}</div>`;
+  const activities = day => {
+    const daySummary = summary(day);
+    const content = `<div class="dashboard-metric-list">${types.map(type => {
+      const metric = daySummary?.[type.key];
+      const p = percent(metric);
+      const status = p == null ? 'No data' : p >= 100 ? 'Goal met' : 'On Track';
+      return `<div class="dashboard-metric" style="--metric:${type.color}"><div class="dashboard-metric-top">${ring(p, type.color)}<div class="dashboard-metric-copy"><span>${type.name}</span><strong>${valueText(metric, type)}</strong></div>${badge(status, p != null)}</div>${timeline(daySummary?.hourly?.[type.key], type.color)}</div>`;
     }).join('')}</div>`;
-    return featureCard('Today’s Activities', full(day), content, edit, 'today-card', 'todaysActivities');
+    const edit = day === today() ? '<button type="button" class="dashboard-edit-today" data-edit-today>Edit today <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button>' : '';
+    return card('Today’s Activities', content, edit, 'today-card');
   };
-  const featureChart = (title, subtitle, id, badge = '') => featureCard(title, subtitle, `<div class="dashboard-chart" id="${id}" role="img" aria-label="${title}"></div>`, badge);
-
-  function barChart(id, periods, metric, onClick) {
-    const element = document.getElementById(id);
-    if (!element) return;
-    if (!window.echarts) {
-      element.classList.add('empty');
-      element.textContent = periods.map(r => `${rname(r)}: ${number(stats(rowsFor(r))[metric])}`).join(' · ');
-      return;
-    }
-    const chart = echarts.init(element, null, { renderer: 'svg' });
-    const values = periods.map(r => stats(rowsFor(r))[metric]);
-    chart.setOption({
-      animation: false,
-      aria: { show: true },
-      grid: { left: 38, right: 12, top: 16, bottom: 38 },
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: params => `${esc(rname(periods[params[0].dataIndex]))}<br><b>${number(params[0].value, metric === 'duration' ? 1 : 0)} ${metric === 'duration' ? 'hours' : 'workouts'}</b>` },
-      xAxis: { type: 'category', data: periods.map(r => r.level === 'year' ? r.start.slice(0, 4) : r.level === 'month' ? fmtDate(r.start, { month: 'short' }) : periods.length > 20 ? String(Number(r.start.slice(8, 10))) : fmtDate(r.start, { weekday: 'short' })), axisTick: { show: false }, axisLine: { lineStyle: { color: '#dce5eb' } }, axisLabel: { color: '#70818e', fontSize: 10, interval: periods.length > 20 ? 4 : 0 } },
-      yAxis: { type: 'value', minInterval: metric === 'count' ? 1 : undefined, splitLine: { lineStyle: { color: '#edf1f4' } }, axisLabel: { color: '#8b9ba6', fontSize: 10 }, axisLine: { show: false } },
-      series: [{ type: 'bar', data: values.map((value, i) => ({ value, itemStyle: { color: periods[i].start === range(periods[i].level, latestDate()).start ? '#27a84e' : '#0797ce', borderRadius: [4, 4, 0, 0] } })), barMaxWidth: periods.length > 20 ? 16 : 34 }]
-    });
-    chart.on('click', event => onClick(periods[event.dataIndex]));
-    charts.push(chart);
-  }
-  function mixChart(rows) {
-    const element = document.getElementById('dashboardMix');
-    if (!element || !window.echarts) return;
+  const metricCell = (day, type) => {
+    const p = percent(summary(day)?.[type.key]);
+    const clamped = Math.min(100, p || 0);
+    return `<button type="button" data-open-day="${day}" class="dashboard-heat-cell ${p == null ? 'empty' : p >= 100 ? 'complete' : 'partial'}" style="--cell-color:${type.color};--cell-fill:${clamped}%" aria-label="${full(day)} ${type.name}: ${p == null ? 'no data' : `${p}%`}" title="${full(day)} · ${type.name} ${p == null ? 'no data' : `${p}%`}">${p == null ? '—' : `${p}%`}</button>`;
+  };
+  const heatmap = start => {
+    const dates = Array.from({ length: 7 }, (_, i) => add(start, i));
+    return card('This Week', `<div class="dashboard-heatmap">${types.slice().sort((a,b) => ['exercise','move','stand'].indexOf(a.key) - ['exercise','move','stand'].indexOf(b.key)).map(type => `<span class="dashboard-heat-label">${type.name}</span>${dates.map(day => metricCell(day, type)).join('')}`).join('')}<span></span>${dates.map(day => `<small>${fmtDate(day,{weekday:'short'})}</small>`).join('')}</div>`, '', 'heat-card');
+  };
+  const mix = rows => {
     const counts = new Map();
-    rows.forEach(w => counts.set(w.activity, (counts.get(w.activity) || 0) + 1));
-    const chart = echarts.init(element, null, { renderer: 'svg' });
-    chart.setOption({ animation: false, aria: { show: true }, color: colors, tooltip: { trigger: 'item', formatter: '{b}: {c} workouts ({d}%)' }, graphic: [{ type: 'text', left: 'center', top: '45%', style: { text: `${rows.length}\nworkouts`, fill: '#172b3c', fontSize: 15, fontWeight: 'bold', align: 'center', lineHeight: 22 } }], series: [{ type: 'pie', radius: ['62%', '82%'], center: ['50%', '48%'], label: { show: false }, data: [...counts].sort((a, b) => b[1] - a[1]).map(([activity, value]) => ({ name: label(activity), value })) }] });
-    charts.push(chart);
-  }
-  const openDay = day => {
-    jump('day', day);
-    document.getElementById('historyExplorer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    rows.forEach(row => counts.set(row.activity, (counts.get(row.activity) || 0) + 1));
+    const entries = [...counts].sort((a, b) => b[1] - a[1]);
+    if (!entries.length) return card('Workout Mix', '<p class="dashboard-empty">No recorded workouts in this period.</p>');
+    const total = rows.length;
+    const legend = entries.slice(0, 6).map(([activity, count], i) => `<li><i style="background:${mixColors[i]}"></i><span>${esc(label(activity))}<small><strong>${Math.round(count / total * 100)}%</strong> &nbsp;|&nbsp; ${count} ${count === 1 ? 'session' : 'sessions'}</small></span></li>`).join('');
+    return card('Workout Mix', `<div class="dashboard-mix-layout"><div id="dashboardMix" class="dashboard-mix-chart" role="img" aria-label="Workout mix chart"></div><ul class="dashboard-mix-legend">${legend}</ul></div>`);
   };
-  function renderFeature(r, latest) {
-    if (view === 'overview') {
-      feature.innerHTML = progressCard() + todayCard();
-    } else if (view === 'week') {
-      feature.innerHTML = featureChart('This week', rname(r) + ' · recorded workouts', 'dashboardFeatureChart', countBadge(rowsFor(r).length, rowsFor(prev(r)).length));
-      barChart('dashboardFeatureChart', [...Array(7)].map((_, i) => range('day', add(r.start, i))), 'count', item => openDay(item.start));
-    } else if (view === 'month') {
-      const length = (date(r.end) - date(r.start)) / 86400000;
-      feature.innerHTML = featureChart('This month', rname(r) + ' · recorded workouts by day', 'dashboardFeatureChart', countBadge(rowsFor(r).length, rowsFor(prev(r)).length)) +
-        calendarCard(r);
-      barChart('dashboardFeatureChart', [...Array(length)].map((_, i) => range('day', add(r.start, i))), 'count', item => openDay(item.start));
-    } else {
-      const years = [];
-      for (let year = Number(firstDate().slice(0, 4)); year <= Number(latest.slice(0, 4)); year++) years.push(range('year', `${year}-01-01`));
-      const months = [...Array(12)].map((_, i) => range('month', `${r.start.slice(0, 4)}-${String(i + 1).padStart(2, '0')}-01`));
-      feature.innerHTML = featureChart('Annual activity', 'Recorded workouts by year', 'dashboardFeatureChart') +
-        featureChart('Monthly activity', `${r.start.slice(0, 4)} · recorded workouts`, 'dashboardFeatureSecond', countBadge(rowsFor(r).length, rowsFor(prev(r)).length));
-      barChart('dashboardFeatureChart', years, 'count', item => { focus = item.start; renderDashboard(); });
-      barChart('dashboardFeatureSecond', months, 'count', item => { view = 'month'; focus = item.start; renderDashboard(); });
+  const calendar = month => {
+    const start = monthStart(month);
+    const first = date(start).getUTCDay();
+    const count = (date(nextMonth(start)) - date(start)) / 86400000;
+    const cells = Array.from({ length: first }, (_, i) => `<span class="calendar-outside"></span>`);
+    for (let i = 0; i < count; i++) {
+      const day = add(start, i);
+      const dots = types.map(type => `<i class="${summary(day)?.[type.key] ? '' : 'empty'}" style="--dot:${type.color}"></i>`).join('');
+      cells.push(`<button type="button" data-open-day="${day}" class="${day === today() ? 'today' : ''}" aria-label="${full(day)}"><span>${i + 1}</span><span class="calendar-dots">${dots}</span></button>`);
     }
-  }
-  function renderDashboard() {
-    if (!archive.workouts.length) return;
+    return card('Calendar', `<div class="dashboard-calendar">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day => `<strong>${day}</strong>`).join('')}${cells.join('')}</div>`, '<strong class="dashboard-card-period">' + esc(fmtDate(start,{month:'long',year:'numeric'})) + '</strong>', 'calendar-card');
+  };
+  const workoutsToday = day => {
+    const rows = all().filter(row => row.date === day);
+    return card('Today’s Workouts', rows.length ? `<div class="dashboard-workout-list">${rows.map(row => `<button type="button" data-open-day="${day}"><span class="dashboard-workout-icon"><i class="fa-solid ${row.activity === 'running' ? 'fa-person-running' : 'fa-dumbbell'}" aria-hidden="true"></i></span><strong>${esc(label(row.activity))}</strong><span>${dur(row.duration)}${Number.isFinite(row.distance) ? ` · ${n(row.distance / mile, 2)} mi` : ''}</span></button>`).join('')}</div>` : '<p class="dashboard-empty">No workouts recorded for this day.</p>');
+  };
+  const chartCard = (title, id, badgeText = '') => card(title, `<div id="${id}" class="dashboard-chart" role="img" aria-label="${title}"></div>`, badgeText ? badge(badgeText) : '');
+  const addChart = (id, options) => {
+    const el = document.getElementById(id);
+    if (!el || !window.echarts) return;
+    const chart = echarts.init(el, null, { renderer: 'svg' });
+    chart.setOption({ animation: false, aria: { show: true }, ...options });
+    charts.push(chart);
+    return chart;
+  };
+  const barChart = (id, dates, values, color = '#0797ce') => addChart(id, {
+    grid: { left: 30, right: 8, top: 12, bottom: 26 },
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: dates, axisTick: { show: false }, axisLine: { lineStyle: { color: '#d8e2eb' } }, axisLabel: { color: '#6d7786', fontSize: 10 } },
+    yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#edf1f4' } }, axisLabel: { color: '#6d7786', fontSize: 10 } },
+    series: [{ type: 'bar', data: values, barMaxWidth: 22, itemStyle: { color, borderRadius: [4,4,0,0] } }]
+  });
+  const lineChart = (id, months, values) => addChart(id, {
+    grid: { left: 30, right: 8, top: 12, bottom: 26 },
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: months, boundaryGap: false, axisTick: { show: false }, axisLine: { lineStyle: { color: '#d8e2eb' } }, axisLabel: { color: '#6d7786', fontSize: 10 } },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#edf1f4' } }, axisLabel: { color: '#6d7786', fontSize: 10 } },
+    series: values.map((row, i) => ({ name: types[i].name, type: 'line', showSymbol: false, data: row, lineStyle: { color: types[i].color, width: 2 }, itemStyle: { color: types[i].color } }))
+  });
+  const drawMix = rows => {
+    const el = document.getElementById('dashboardMix');
+    if (!el || !window.echarts) return;
+    const counts = new Map();
+    rows.forEach(row => counts.set(row.activity, (counts.get(row.activity) || 0) + 1));
+    addChart('dashboardMix', { color: mixColors, tooltip: { trigger: 'item' }, graphic: [{ type: 'text', left: 'center', top: '42%', style: { text: `${rows.length}\nWorkouts`, fill: '#111', fontSize: 15, fontWeight: 'bold', align: 'center', lineHeight: 18 } }], series: [{ type: 'pie', radius: ['58%','82%'], center: ['50%','50%'], label: { show: false }, data: [...counts].sort((a,b) => b[1] - a[1]).map(([name,value]) => ({ name: label(name), value })) }] });
+  };
+  const yearChart = (id, field) => {
+    const start = Math.min(Number(firstDate().slice(0,4)), Number(focus.slice(0,4)) - 4);
+    const end = Math.max(Number(latestDate().slice(0,4)), Number(focus.slice(0,4)));
+    const years = Array.from({length: end - start + 1}, (_,i) => start + i);
+    const values = years.map(year => {
+      const rows = all().filter(row => row.date.startsWith(String(year)));
+      return field === 'count' ? rows.length : Math.round(rows.filter(row => row.activity !== 'walking').reduce((total,row) => total + (row.excludeDuration ? 0 : row.duration),0) / 3600);
+    });
+    barChart(id, years.map(String), values, field === 'count' ? '#0797ce' : '#25a84e');
+  };
+  const openDay = day => { jump('day', day); document.getElementById('historyExplorer').scrollIntoView({ behavior: 'smooth' }); };
+  const period = () => range(view === 'overview' ? 'week' : view === 'today' ? 'day' : view, focus);
+  const renderDashboard = () => {
     charts.forEach(chart => chart.dispose());
     charts = [];
-    const r = period();
-    const latest = latestDate();
-    const active = view === 'overview' ? all() : rowsFor(r);
-    const s = stats(active);
-    const previous = stats(rowsFor(prev(r)));
-    const title = view === 'overview' ? 'All your activity' : rname(r);
-    document.getElementById('dashboardKicker').textContent = viewNames[view].toUpperCase();
-    document.getElementById('dashboardPeriod').textContent = title;
+    document.title = `${view === 'overview' ? 'Overview' : 'Activity · ' + view.charAt(0).toUpperCase() + view.slice(1)} | Health`;
+    root.dataset.activeView = view;
     root.querySelectorAll('[data-view]').forEach(button => {
-      const selected = button.dataset.view === view;
-      button.setAttribute('aria-selected', selected ? 'true' : 'false');
-      button.tabIndex = selected ? 0 : -1;
+      const active = button.dataset.view === view;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
     });
-    const controls = root.querySelector('.dashboard-period-controls');
-    controls.hidden = view === 'overview';
-    document.getElementById('dashboardNext').disabled = r.end > latest;
-    let bars = [];
-    let chartTitle = '';
-    let subtitle = '';
-    let metric = 'count';
-    let clickBar = item => openDay(item.start);
-    if (view === 'overview' || view === 'week') {
-      bars = [...Array(7)].map((_, i) => range('day', add(weekStart(view === 'overview' ? latest : focus), i)));
-      chartTitle = view === 'overview' ? 'This week' : 'Daily workouts';
-      subtitle = 'Recorded workouts, Monday–Sunday';
+    const r = period();
+    const controls = document.getElementById('dashboardDateControls');
+    controls.hidden = view === 'overview' || view === 'year';
+    document.getElementById('dashboardPeriod').textContent = view === 'today' ? full(focus) : rname(r);
+    document.getElementById('dashboardNext').disabled = r.end > today();
+    body.innerHTML = '';
+    if (view === 'overview') {
+      const week = weekStart(today());
+      feature.innerHTML = progress(today()) + activities(today()) + heatmap(week) + chartCard('Annual Exercise', 'dashboardYearExercise');
+      yearChart('dashboardYearExercise', 'exercise');
+    } else if (view === 'today') {
+      feature.innerHTML = progress(focus) + activities(focus) + workoutsToday(focus);
+    } else if (view === 'week') {
+      const rows = all().filter(row => row.date >= r.start && row.date < r.end);
+      feature.innerHTML = heatmap(r.start) + mix(rows);
+      drawMix(rows);
     } else if (view === 'month') {
-      const length = (date(r.end) - date(r.start)) / 86400000;
-      bars = [...Array(length)].map((_, i) => range('day', add(r.start, i)));
-      chartTitle = 'Daily activity';
-      subtitle = 'Recorded workouts by day';
+      const rows = all().filter(row => row.date >= r.start && row.date < r.end);
+      feature.innerHTML = calendar(r.start) + chartCard('Monthly', 'dashboardMonthChart') + mix(rows);
+      const uniqueMonths = Array.from({length: 7}, (_,i) => {
+        const d = date(r.start); d.setUTCMonth(d.getUTCMonth() - 6 + i); return iso(d).slice(0,7);
+      });
+      const lines = types.map(type => uniqueMonths.map(month => {
+        const points = Object.entries(archive.activitySummaries || {}).filter(([day]) => day.startsWith(month)).map(([,entry]) => percent(entry[type.key])).filter(Number.isFinite);
+        return points.length ? Math.round(points.reduce((a,b) => a + b,0) / points.length) : null;
+      }));
+      lineChart('dashboardMonthChart', uniqueMonths.map(month => fmtDate(month + '-01',{month:'short'})), lines);
+      drawMix(rows);
     } else {
-      bars = [...Array(12)].map((_, i) => range('month', `${r.start.slice(0, 4)}-${String(i + 1).padStart(2, '0')}-01`));
-      chartTitle = 'Annual activity';
-      subtitle = 'Recorded workouts by month';
-      clickBar = item => { view = 'month'; focus = item.start; renderDashboard(); };
+      feature.innerHTML = chartCard('Annual Activity', 'dashboardYearCount') + chartCard('Annual Exercise', 'dashboardYearHours');
+      yearChart('dashboardYearCount', 'count');
+      yearChart('dashboardYearHours', 'exercise');
     }
-    body.innerHTML = statCards(s) + chartCard(chartTitle, subtitle, 'dashboardMainChart', view === 'overview' ? '' : countBadge(s.count, previous.count)) +
-      (view === 'month' ? calendarCard(r) : mixCard(active)) +
-      (view === 'month' ? mixCard(active) : recentCard(view === 'overview' ? all() : active));
-    renderFeature(r, latest);
-    barChart('dashboardMainChart', bars, metric, clickBar);
-    mixChart(active);
-  }
-
-  root.querySelector('.dashboard-tablist').addEventListener('click', event => {
-    const button = event.target.closest('[data-view]');
-    if (!button) return;
-    view = button.dataset.view;
-    focus = latestDate();
-    renderDashboard();
-  });
-  root.addEventListener('click', event => {
-    if (event.target.closest('[data-edit-today]')) {
-      openTodayEditor();
-      return;
-    }
-    const button = event.target.closest('[data-open-day]');
-    if (button) openDay(button.dataset.openDay);
-  });
-  const todayDialog = document.getElementById('activitySummaryEditor');
-  const todayForm = document.getElementById('activitySummaryForm');
-  function openTodayEditor() {
-    const day = localToday();
-    const summary = summaryFor(day);
+  };
+  const editor = document.getElementById('activitySummaryEditor');
+  const form = document.getElementById('activitySummaryForm');
+  const openEditor = () => {
+    const day = today();
+    const current = summary(day);
     document.getElementById('activitySummaryDate').textContent = full(day);
-    activityTypes.forEach(type => {
-      todayForm.elements[`${type.key}Value`].value = summary?.[type.key]?.value ?? '';
-      todayForm.elements[`${type.key}Goal`].value = summary?.[type.key]?.goal ?? '';
+    types.forEach(type => {
+      form.elements[`${type.key}Value`].value = current?.[type.key]?.value ?? '';
+      form.elements[`${type.key}Goal`].value = current?.[type.key]?.goal ?? '';
     });
-    todayDialog.showModal();
-  }
-  document.getElementById('cancelActivitySummary').addEventListener('click', () => todayDialog.close());
-  todayForm.addEventListener('submit', async event => {
+    editor.showModal();
+  };
+  document.getElementById('cancelActivitySummary').addEventListener('click', () => editor.close());
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    const day = localToday();
-    const current = summaryFor(day) || {};
-    const next = { ...current, source: 'manual', updatedAt: new Date().toISOString() };
-    activityTypes.forEach(type => {
-      next[type.key] = {
-        value: Number(todayForm.elements[`${type.key}Value`].value),
-        goal: Number(todayForm.elements[`${type.key}Goal`].value)
-      };
-    });
+    const day = today();
+    const next = { ...(summary(day) || {}), source: 'manual', updatedAt: new Date().toISOString() };
+    types.forEach(type => { next[type.key] = { value: Number(form.elements[`${type.key}Value`].value), goal: Number(form.elements[`${type.key}Goal`].value), unit: type.unit }; });
     archive.activitySummaries ||= {};
     archive.activitySummaries[day] = next;
-    todayDialog.close();
+    editor.close();
     await saveArchive();
     document.getElementById('message').textContent = `Today’s activity saved for ${full(day)}.`;
     renderDashboard();
   });
-  document.getElementById('dashboardPrevious').addEventListener('click', () => {
-    focus = prev(period()).start;
-    renderDashboard();
+  root.addEventListener('click', event => {
+    const tab = event.target.closest('[data-view]');
+    if (tab) { location.hash = tab.dataset.view; return; }
+    if (event.target.closest('[data-edit-today]')) { openEditor(); return; }
+    const day = event.target.closest('[data-open-day]');
+    if (day) openDay(day.dataset.openDay);
   });
-  document.getElementById('dashboardNext').addEventListener('click', () => {
+  const move = delta => {
     const r = period();
-    focus = r.end;
-    if (focus > latestDate()) focus = latestDate();
+    focus = view === 'today' ? add(focus, delta) : view === 'week' ? add(focus, delta * 7) : view === 'month' ? (delta < 0 ? prevMonth(focus) : nextMonth(focus)) : add(focus, delta * 365);
+    if (focus > today()) focus = today();
     renderDashboard();
-  });
-  document.getElementById('dashboardToday').addEventListener('click', () => {
-    focus = latestDate();
-    renderDashboard();
+  };
+  document.getElementById('dashboardPrevious').addEventListener('click', () => move(-1));
+  document.getElementById('dashboardNext').addEventListener('click', () => move(1));
+  addEventListener('hashchange', () => {
+    if (viewNames.includes(location.hash.slice(1))) {
+      view = location.hash.slice(1);
+      if (view === 'today' || view === 'overview') focus = today();
+      renderDashboard();
+      scrollTo({ top: 0, behavior: 'smooth' });
+    }
   });
   const originalRender = render;
   render = function (...args) { originalRender(...args); renderDashboard(); };
-  window.addEventListener('resize', () => charts.forEach(chart => chart.resize()));
+  addEventListener('resize', () => charts.forEach(chart => chart.resize()));
   Promise.resolve(window.activityLocalReady).then(renderDashboard);
 })();
